@@ -59,21 +59,16 @@ export const useUserStore = create((set, get) => ({
   },
 
   refreshToken: async () => {
-    if (get().checkingAuth) return;
-
-    set({ checkingAuth: true });
     try {
       const response = await axios.post("/auth/refresh-token");
-      set({ checkingAuth: false });
       return response.data;
     } catch (error) {
-      set({ user: null, checkingAuth: false });
+      set({ user: null });
       throw error;
     }
   },
 }));
 
-// Axios interceptor for token refresh
 let refreshPromise = null;
 
 axios.interceptors.response.use(
@@ -83,7 +78,8 @@ axios.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       originalRequest &&
-      !originalRequest._retry
+      !originalRequest._retry &&
+      !originalRequest.url?.includes("/auth/refresh-token")
     ) {
       originalRequest._retry = true;
 
@@ -101,7 +97,7 @@ axios.interceptors.response.use(
 
         return axios(originalRequest);
       } catch (refreshError) {
-        useUserStore.getState().logout();
+        useUserStore.getState({ user: null });
         return Promise.reject(refreshError);
       }
     }

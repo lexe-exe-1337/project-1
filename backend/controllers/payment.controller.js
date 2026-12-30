@@ -1,11 +1,11 @@
 import Coupon from "../models/coupon.model.js";
 import Order from "../models/order.model.js";
+import User from "../models/user.model.js";
 import { stripe } from "../lib/stripe.js";
 
 export const createCheckoutSession = async (req, res) => {
   try {
     const { products, couponCode } = req.body;
-    console.log(couponCode);
 
     if (!Array.isArray(products) || products.length === 0) {
       return res.status(400).json({ error: "Invalid or empty products array" });
@@ -116,11 +116,20 @@ export const checkoutSuccess = async (req, res) => {
 
       await newOrder.save();
 
+      await User.findByIdAndUpdate(session.metadata.userId, {
+        $set: { cartItems: [] },
+      });
+
       res.status(200).json({
         success: true,
         message:
-          "Payment successful, order created, and coupon  deactivated if used.",
+          "Payment successful, order created, and coupon deactivated if used.",
         orderId: newOrder._id,
+      });
+    } else {
+      res.status(400).json({
+        success: false,
+        message: "Payment was not successful.",
       });
     }
   } catch (error) {
